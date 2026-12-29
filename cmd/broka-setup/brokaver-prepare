@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+[ "$(id -u)" = 0 ] && [ "$#" = 0 ] || exit 1
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export DEBIAN_FRONTEND=noninteractive
+. /etc/os-release
+case "$ID" in debian|ubuntu) ;; *) exit 2 ;; esac
+apt-get update -o APT::Update::Error-Mode=any
+apt-get -y --no-remove -o Dpkg::Options::=--force-confold upgrade
+apt-get -y --no-remove install postgresql postgresql-client ca-certificates unattended-upgrades ufw
+systemctl enable --now postgresql
+systemctl enable --now unattended-upgrades
+ufw status verbose
