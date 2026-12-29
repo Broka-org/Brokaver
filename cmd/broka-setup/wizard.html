@@ -1,5 +1,5 @@
 <!doctype html><html {{if .EN}}lang="en" dir="ltr"{{else}}lang="fa" dir="rtl"{{end}}><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Brokaver</title><style>*{box-sizing:border-box}body{background:#edf1f8;color:#192545;margin:0;font:15px/1.8 Tahoma,system-ui,sans-serif}main{width:min(810px,94%);margin:36px auto}section,form{padding:clamp(18px,4vw,36px);border-radius:22px;margin:14px auto;background:white;box-shadow:0 4px 12px #18284c06}section{background:linear-gradient(135deg,#4145c9,#151c43);color:white}a{float:inline-end;color:white}h1,h3{margin:5px 0}b{letter-spacing:1px}code{display:block;overflow-wrap:anywhere}input,select,button{display:block;padding:12px;width:100%;border:1px solid #d6dceb;border-radius:10px;font:inherit;background:#fbfcff;color:inherit}input:focus{outline:2px solid #5147dd}button{background:#4741de;color:white;font-weight:700;cursor:pointer}form,div{display:grid;gap:15px}div{grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr))}p{padding:20px;border-radius:12px;background:#d4f7e2;overflow-wrap:anywhere}.err{background:#ffe6e1}footer{text-align:center;color:#475578}summary{cursor:pointer;font-weight:bold}details{background:white;border-radius:16px;padding:20px;margin-block:12px}pre{overflow:auto}input[type=checkbox]{display:inline;width:auto}.remove{background:#972a45}</style><main>
-<section><a href="?lang={{if .EN}}fa{{else}}en{{end}}">{{if .EN}}فارسی{{else}}English{{end}}</a><b>BROKAVER</b><h1>{{if .EN}}Service control{{else}}بروکاور · مدیریت سرویس‌ها{{end}}</h1><code dir="ltr">{{.Source}}</code></section>
+<section><a href="?lang={{if .EN}}fa{{else}}en{{end}}">{{if .EN}}فارسی{{else}}English{{end}}</a><b>BROKAVER</b> <a class="releases" href="/releases?lang={{if .EN}}en{{else}}fa{{end}}" style="display:block;margin:1rem 0;padding:1rem;border:1px solid currentColor;border-radius:12px">{{if .EN}}Browse all GitHub releases · Programs, plugins and themes{{else}}همهٔ انتشارهای گیت‌هاب · هسته‌ها، افزونه‌ها و قالب‌ها{{end}} ↗</a><h1>{{if .EN}}Service control{{else}}بروکاور · مدیریت سرویس‌ها{{end}}</h1><code dir="ltr">{{.Source}}</code></section>
 {{with .Error}}<p role="alert" class="err" dir="auto">{{.}}</p>{{end}}{{with .Result}}<p role="status">{{if $.EN}}Completed{{else}}انجام شد{{end}}<code dir="ltr">{{.}}</code></p>{{end}}
 <details {{if .Pages}}open{{end}}><summary>{{if .EN}}Landing pages and domains{{else}}صفحات مستقل و دامنه‌ها{{end}}</summary>
 <p>{{if .EN}}Discover existing sites under pages/&lt;id&gt;/index.html or create a landing page.{{else}}صفحات موجود در مسیر <code dir="ltr">pages/&lt;id&gt;/index.html</code> را شناسایی کنید یا صفحهٔ تازه بسازید.{{end}}</p>
@@ -21,8 +21,8 @@
 {{range $id,$info:=.Updates}}<span dir="ltr">{{$id}} · {{if $info.Version}}v{{$info.Version}} {{if gt $info.Version (index $.Installed $id)}}↑{{else}}✓{{end}}{{else}}—{{end}} · {{if $.EN}}Packages{{else}}بسته‌ها{{end}} {{if $info.Packages}}v{{$info.Packages}}{{else}}—{{end}} · {{$info.When}}</span>{{end}}
 {{template "auth" .}}<button name="mode" value="check">{{if .EN}}Check signed updates now{{else}}بررسی نسخه‌های امضاشده{{end}}</button></form>
 {{end}}
-{{with .Catalog}}<details open><summary>{{$.Chosen}} · {{if $.EN}}Hub library{{else}}کتابخانهٔ هاب{{end}}</summary>
-{{if not .Online}}{{if $.EN}}Offline or unverified catalog. Only removal is available.{{else}}فهرست هاب در دسترس یا معتبر نیست. فقط امکان حذف فراهم است.{{end}}{{end}}
+{{with .Catalog}}<details open><summary>{{$.Chosen}} · {{if $.EN}}GitHub packages{{else}}بسته‌های گیت‌هاب{{end}}</summary>
+{{if not .Online}}{{if $.EN}}Offline or unverified catalog. Only removal is available.{{else}}فهرست گیت‌هاب در دسترس یا معتبر نیست. فقط امکان حذف فراهم است.{{end}}{{end}}
 {{if .Items}}<p>{{if $.EN}}Native packages include a signed executable with product permissions.{{else}}بسته‌های بومی شامل پردازهٔ امضاشده با دسترسی‌های محصول هستند.{{end}}</p>{{end}}
 {{range .Items}}<form method="post">
 <b dir="auto">{{if $.EN}}{{.English}}{{else}}{{.Name}}{{end}} · {{.ID}} {{if .Installed}}✓ v{{.Installed}}{{end}}</b>
@@ -49,12 +49,16 @@
 <button name="mode" value="packages">{{if $.EN}}Manage plugins and styles{{else}}مدیریت افزونه و پوسته{{end}}</button><button name="mode" value="update">{{if $.EN}}Verify and update{{else}}بررسی امضا و به‌روزرسانی{{end}}</button></form>{{end}}
 {{if lt (len .Installed) 2}}<form method="post" autocomplete="off">
 <h3>01　{{if .EN}}Service and server{{else}}انتخاب سرویس و سرور{{end}}</h3>
-{{if not .Source}}<label>{{if .EN}}GitHub owner/repository or HTTPS hub URL{{else}}مالک و نام مخزن گیت‌هاب یا نشانی HTTPS مرکز بروکا{{end}}<input name="source" required dir="ltr" value="Broka-org/Broka"></label>{{end}}
+{{if not .Source}}<label>{{if .EN}}GitHub owner/repository or HTTPS release URL{{else}}مالک و نام مخزن گیت‌هاب یا نشانی انتشار{{end}}<input name="source" required dir="ltr" value="Broka-org/Broka"></label>{{end}}
 <div><label>{{if .EN}}Service{{else}}سرویس{{end}}<select name="service">{{range .Products}}{{if not (index $.Installed .)}}<option value="{{.}}">{{if eq . "broka"}}Broka Forum{{else if eq . "blog"}}Broka Blog{{end}}</option>{{end}}{{end}}</select></label>
 <label>{{if .EN}}Local port{{else}}درگاه محلی{{end}}<input type="number" name="port" required min="1024" max="65535"></label></div>
 <label>{{if .EN}}Forum and Blog packages{{else}}بسته‌های فروم و بلاگ{{end}}<select name="preset">
 <option value="modern">{{if .EN}}Modern theme{{else}}قالب امروزی{{end}}</option>
 <option value="classic">{{if .EN}}Classic theme{{else}}قالب کلاسیک{{end}}</option>
+<option value="buddy">{{if .EN}}Buddy 2005{{else}}دوست بنفش{{end}}</option>
+<option value="forum2002">{{if .EN}}Forum 2002{{else}}انجمن ۱۳۸۱{{end}}</option>
+<option value="aqua">{{if .EN}}Aqua Windows{{else}}پنجره‌های آبی{{end}}</option>
+<option value="dialup">{{if .EN}}Dial-up BBS{{else}}پایانهٔ دایال‌آپ{{end}}</option>
 <option value="plain">{{if .EN}}Core only{{else}}فقط هسته{{end}}</option>
 <option value="*">{{if .EN}}All compatible packages{{else}}همهٔ بسته‌های سازگار{{end}}</option></select></label>
 <label>{{if .EN}}Public URL{{else}}نشانی سایت با HTTPS{{end}}<input type="url" name="base" dir="ltr" required></label>

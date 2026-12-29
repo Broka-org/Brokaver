@@ -3,6 +3,7 @@ package main
 
 import (
 	"broka/internal/catalog"
+	"broka/internal/releases"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -70,6 +71,16 @@ func current(id string) (state, error) {
 		return s, e
 	}
 	e = json.Unmarshal(b, &s)
+	// Switch old official mirror installations without rewriting operator-owned
+	// custom channels, keys, or the database. Persist on the next upgrade.
+	if e == nil && s.Env != nil && s.Key == catalog.DefaultKey && strings.HasPrefix(s.Source, "https://") && (strings.HasSuffix(strings.TrimRight(s.Source, "/"), "/programs") || strings.EqualFold(strings.TrimRight(s.Source, "/"), "https://github.com/TaymazRa/Broka/releases/latest/download")) {
+		old := catalog.PackageSourceFor(s.Source)
+		s.Source = catalog.Programs
+		s.Env["BROKA_CATALOG"] = s.Source
+		if v := s.Env["BROKA_PACKAGE_CATALOG"]; v == "" || v == old {
+			s.Env["BROKA_PACKAGE_CATALOG"] = catalog.Packages
+		}
+	}
 	return s, e
 }
 func env(s state) []string {
@@ -262,6 +273,8 @@ func main() {
 		return
 	}
 	go watch()
+	browser := new(releases.Browser)
+	go browser.Watch()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	stopped := make(chan struct{})
@@ -275,6 +288,16 @@ func main() {
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
+		if r.Host == host && r.URL.Path == "/releases" && r.Method == "GET" {
+			installed := map[string]int64{"broka-setup": releases.Build}
+			for _, id := range services {
+				if s, e := current(id); e == nil {
+					installed[id] = s.Version
+				}
+			}
+			browser.Serve(w, r, installed)
+			return
+		}
 		if r.Host != host || r.URL.Path != "/" || (r.Method != "GET" && r.Method != "POST") {
 			http.NotFound(w, r)
 			return

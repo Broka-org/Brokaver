@@ -43,7 +43,16 @@ func Key() string {
 	}
 	return DefaultKey
 }
-func Source() string { return os.Getenv("BROKA_CATALOG") }
+
+const Programs = "https://github.com/Broka-org/Broka/releases/latest/download"
+const Packages = "https://github.com/Broka-org/Broka-Packages/releases/latest/download"
+
+func Source() string {
+	if s := os.Getenv("BROKA_CATALOG"); s != "" {
+		return s
+	}
+	return Programs
+}
 
 var safe = regexp.MustCompile("^[a-z0-9][a-z0-9._-]{0,96}$")
 var invalid = errors.New("invalid or untrusted release")
@@ -148,7 +157,7 @@ func Sign(x Index, key []byte) ([]byte, error) {
 	return json.Marshal(Signed{b, ed25519.Sign(ed25519.NewKeyFromSeed(key), b)})
 }
 
-// PackageSource lets an independent Hub roll out reviewed add-ons without a
+// PackageSource lets the GitHub channel roll out reviewed add-ons without a
 // new application release. Self-hosted combined catalogs keep their own origin.
 func PackageSource() string {
 	if base := os.Getenv("BROKA_PACKAGE_CATALOG"); base != "" {
@@ -162,7 +171,7 @@ func PackageSourceFor(origin string) string {
 		return strings.TrimSuffix(base, "/programs") + "/packages"
 	}
 	if strings.EqualFold(base, "https://github.com/Broka-org/Broka/releases/latest/download") || strings.EqualFold(base, "https://github.com/TaymazRa/Broka/releases/latest/download") {
-		return "https://github.com/Broka-org/Broka-Packages/releases/latest/download"
+		return Packages
 	}
 	return base
 }
