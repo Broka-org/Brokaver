@@ -28,6 +28,7 @@ type snapshot struct {
 	Programs, Packages int64
 	Rows               []row
 	Checked            time.Time
+	Mirror             bool
 }
 type Browser struct {
 	mu      sync.Mutex
@@ -45,19 +46,22 @@ func (b *Browser) refresh(ctx context.Context, force bool) {
 	b.attempt = time.Now()
 	c, cancel := context.WithTimeout(ctx, 22*time.Second)
 	defer cancel()
-	programs, err := catalog.Load(c, catalog.Programs, catalog.DefaultKey)
-	packages, e := catalog.Load(c, catalog.Packages, catalog.DefaultKey)
-	if err != nil || e != nil || programs.Version < b.last.Programs || packages.Version < b.last.Packages {
+	feeds, err := Official(c)
+	programs, packages := feeds.Programs.Index, feeds.Packages.Index
+	if err != nil || programs.Version < b.last.Programs || packages.Version < b.last.Packages {
 		b.failed = true
 		return
 	}
-	s := snapshot{Programs: programs.Version, Packages: packages.Version, Checked: time.Now().UTC()}
+	s := snapshot{Programs: programs.Version, Packages: packages.Version, Checked: time.Now().UTC(), Mirror: feeds.Programs.Source == Mirror}
 	for _, channel := range []struct {
 		name  string
 		index catalog.Index
 	}{{"Broka", programs}, {"Broka-Packages", packages}} {
 		for _, i := range channel.index.Items {
 			if (i.Kind == "program") != (channel.name == "Broka") {
+				if s.Mirror {
+					continue
+				}
 				b.failed = true
 				return
 			}
@@ -65,7 +69,11 @@ func (b *Browser) refresh(ctx context.Context, force bool) {
 			if i.Bytes >= 1<<20 {
 				size = fmt.Sprintf("%.1f MiB", float64(i.Bytes)/(1<<20))
 			}
-			s.Rows = append(s.Rows, row{Item: i, Version: channel.index.Version, Size: size, URL: fmt.Sprintf("https://github.com/Broka-org/%s/releases/download/v%d/%s", channel.name, channel.index.Version, i.File)})
+			link := fmt.Sprintf("https://github.com/Broka-org/%s/releases/download/v%d/%s", channel.name, channel.index.Version, i.File)
+			if s.Mirror {
+				link = Mirror + "/" + i.File
+			}
+			s.Rows = append(s.Rows, row{Item: i, Version: channel.index.Version, Size: size, URL: link})
 		}
 	}
 	b.last = s
@@ -105,5 +113,5 @@ func (b *Browser) Serve(w http.ResponseWriter, r *http.Request, installed map[st
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	_ = page.Execute(w, map[string]any{"EN": values.Get("lang") == "en", "Programs": s.Programs, "Packages": s.Packages, "Rows": rows, "Failed": failed, "Checked": s.Checked.Format("2006-01-02 15:04 UTC"), "Kind": kind, "Product": product, "Q": query})
+	_ = page.Execute(w, map[string]any{"EN": values.Get("lang") == "en", "Programs": s.Programs, "Packages": s.Packages, "Rows": rows, "Failed": failed, "Mirror": s.Mirror, "Checked": s.Checked.Format("2006-01-02 15:04 UTC"), "Kind": kind, "Product": product, "Q": query})
 }

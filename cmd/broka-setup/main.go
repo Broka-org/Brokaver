@@ -73,7 +73,7 @@ func current(id string) (state, error) {
 	e = json.Unmarshal(b, &s)
 	// Switch old official mirror installations without rewriting operator-owned
 	// custom channels, keys, or the database. Persist on the next upgrade.
-	if e == nil && s.Env != nil && s.Key == catalog.DefaultKey && strings.HasPrefix(s.Source, "https://") && (strings.HasSuffix(strings.TrimRight(s.Source, "/"), "/programs") || strings.EqualFold(strings.TrimRight(s.Source, "/"), "https://github.com/TaymazRa/Broka/releases/latest/download")) {
+	if e == nil && s.Env != nil && s.Key == catalog.DefaultKey && strings.HasPrefix(s.Source, "https://") && strings.EqualFold(strings.TrimRight(s.Source, "/"), "https://github.com/TaymazRa/Broka/releases/latest/download") {
 		old := catalog.PackageSourceFor(s.Source)
 		s.Source = catalog.Programs
 		s.Env["BROKA_CATALOG"] = s.Source
@@ -123,6 +123,26 @@ func channel(s string) string {
 	}
 	return strings.TrimSuffix(s, "/")
 }
+
+// Keep local directories, third-party mirrors and alternate trust roots isolated.
+func releaseReceipt(ctx context.Context, s *state) ([]byte, error) {
+	if s.Key != catalog.DefaultKey || (s.Source != catalog.Programs && s.Source != releases.Mirror) {
+		return catalog.Fetch(ctx, s.Source, "catalog.json", 256<<10)
+	}
+	feeds, err := releases.Official(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if s.Env == nil {
+		s.Env = map[string]string{}
+	}
+	if p := s.Env["BROKA_PACKAGE_CATALOG"]; p == "" || p == catalog.Packages || p == releases.Mirror {
+		s.Env["BROKA_PACKAGE_CATALOG"] = feeds.Packages.Source
+	}
+	s.Source = feeds.Programs.Source
+	return feeds.Programs.Receipt, nil
+}
+
 func apply(ctx context.Context, id string, v url.Values, upgrade bool) (string, error) {
 	if !known(id) {
 		return "", errors.New("unknown product")
@@ -178,7 +198,7 @@ func apply(ctx context.Context, id string, v url.Values, upgrade bool) (string, 
 		}
 		s = state{Source: origin, Key: catalog.Key(), Origin: base, Env: map[string]string{"LISTEN": listen, "DATABASE_URL": d, "BASE_URL": base, "BROKA_MFA_KEY": token()}}
 	}
-	receipt, e := catalog.Fetch(ctx, s.Source, "catalog.json", 256<<10)
+	receipt, e := releaseReceipt(ctx, &s)
 	if e != nil {
 		return "", errors.New("cannot download release index")
 	}

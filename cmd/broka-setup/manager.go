@@ -36,7 +36,11 @@ func refresh() {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-		index, err := catalog.Load(ctx, s.Source, s.Key)
+		receipt, err := releaseReceipt(ctx, &s)
+		var index catalog.Index
+		if err == nil {
+			index, err = catalog.Decode(receipt, s.Key)
+		}
 		cancel()
 		item, ok := index.Find(id)
 		v := int64(0)
