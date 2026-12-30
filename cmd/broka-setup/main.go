@@ -34,9 +34,9 @@ var html string
 var target = flag.String("root", "broka-data", "installation directory")
 var port = flag.Int("port", 7139, "local setup port")
 var source = flag.String("source", catalog.Source(), "HTTPS release directory, GitHub owner/repo or local directory")
-var run = flag.String("run", "", "run the installed broka or blog")
+var run = flag.String("run", "", "run the installed Broka")
 var update = flag.String("update", "", "update an installed service")
-var services = []string{"broka", "blog"}
+var services = []string{"broka"}
 
 type state struct {
 	Version                   int64
@@ -177,10 +177,6 @@ func apply(ctx context.Context, id string, v url.Values, upgrade bool) (string, 
 			}
 		}
 		s = state{Source: origin, Key: catalog.Key(), Origin: base, Env: map[string]string{"LISTEN": listen, "DATABASE_URL": d, "BASE_URL": base, "BROKA_MFA_KEY": token()}}
-		if id == "blog" {
-			s.Env["BROKA_BLOG_DSN"] = d
-			s.Env["BROKA_BLOG_URL"] = base
-		}
 	}
 	receipt, e := catalog.Fetch(ctx, s.Source, "catalog.json", 256<<10)
 	if e != nil {
@@ -304,10 +300,24 @@ func main() {
 		}
 		d := map[string]any{"Source": channel(*source), "EN": r.URL.Query().Get("lang") == "en"}
 		if r.Method == "POST" {
-			r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
-			if r.Header.Get("Origin") != "http://"+host || r.ParseForm() != nil || subtle.ConstantTimeCompare([]byte(secret), []byte(r.PostForm.Get("token"))) != 1 {
-				http.Error(w, "invalid setup session", 403)
+			if r.Header.Get("Origin") != "http://"+host {
+				http.Error(w, "invalid setup origin", 403)
 				return
+			}
+			if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+				upload, e := receiveExport(w, r, secret)
+				if e != nil {
+					http.Error(w, "invalid setup upload", 403)
+					return
+				}
+				defer os.Remove(upload)
+				d["exportPath"] = upload
+			} else {
+				r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+				if r.ParseForm() != nil || subtle.ConstantTimeCompare([]byte(secret), []byte(r.PostForm.Get("token"))) != 1 {
+					http.Error(w, "invalid setup session", 403)
+					return
+				}
 			}
 			mu.Lock()
 			defer mu.Unlock()

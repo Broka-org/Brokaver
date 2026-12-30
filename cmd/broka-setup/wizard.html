@@ -28,14 +28,21 @@
 <b dir="auto">{{if $.EN}}{{.English}}{{else}}{{.Name}}{{end}} · {{.ID}} {{if .Installed}}✓ v{{.Installed}}{{end}}</b>
 <input type="hidden" name="service" value="{{$.Chosen}}"><input type="hidden" name="item" value="{{.ID}}"><input type="hidden" name="digest" value="{{.SHA256}}">
 {{template "auth" $}}<div>{{if gt .Revision .Installed}}<button name="mode" value="install-item">{{if $.EN}}Install with dependencies{{else}}نصب همراه پیش‌نیازها{{end}} · v{{.Revision}}</button>{{else if and .Engine .Installed (eq .Installed .Revision)}}<button name="mode" value="install-item">{{if $.EN}}Refresh signed engine{{else}}به‌روزرسانی پردازهٔ امضاشده{{end}}</button>{{end}}
-{{if .Installed}}<button class="remove" value="remove-item" name="mode">{{if $.EN}}Uninstall{{else}}حذف از سایت{{end}}</button>{{end}}</div></form>{{end}}</details>{{end}}
-{{if index .Installed "broka"}}<details {{if .Review}}open{{end}}><summary>{{if .EN}}Forum migration{{else}}مهاجرت به فروم{{end}}</summary>
-{{if .EN}}Import accounts, sections, topics and posts. Protected boards may become public. Keep the site offline and verify permissions, backups and attachments separately. The source is never deleted.{{else}}فقط حساب‌ها، انجمن‌ها، موضوع‌ها و نوشته‌ها منتقل می‌شوند. بخش‌های محدود ممکن است عمومی شوند. تا بررسی دسترسی‌ها، نسخهٔ پشتیبان و پیوست‌ها، سایت را عمومی نکنید. مبدأ حذف نمی‌شود.{{end}}
-{{if .Review}}<form method="post"><code dir="ltr">{{.Name}} · SHA-256 {{.Review}}</code><input type="hidden" name="service" value="broka"><input type="hidden" name="namespace" value="{{.Name}}"><input name="digest" type="hidden" value="{{.Review}}">
+{{if .Installed}}{{if .Disabled}}<button name="mode" value="enable-item">{{if $.EN}}Enable{{else}}فعال‌سازی{{end}}</button>{{else}}<button name="mode" value="disable-item">{{if $.EN}}Disable{{else}}غیرفعال‌سازی{{end}}</button>{{end}}<button class="remove" value="remove-item" name="mode">{{if $.EN}}Uninstall{{else}}حذف از سایت{{end}}</button>{{end}}</div></form>{{end}}</details>{{end}}
+{{if index .Installed "broka"}}<details {{if .Review}}open{{end}}><summary>{{if .EN}}Community migration{{else}}مهاجرت به بروکا{{end}}</summary>
+<p>{{if .EN}}Start with a backup and an offline database. New sections are staff-only. Review imported profiles, media and access rules before launch. The original database is never deleted.{{else}}با نسخهٔ پشتیبان و پایگاه آفلاین شروع کنید. بخش‌های تازه ابتدا فقط برای مدیران نمایش داده می‌شوند. پیش از انتشار، پروفایل‌ها، رسانه‌ها و دسترسی‌ها را بررسی کنید. پایگاه مبدأ حذف نمی‌شود.{{end}}</p>
+{{if .Review}}<form method="post"><code dir="ltr">{{.Name}} · SHA-256 {{.Review}}</code><input type="hidden" name="service" value="broka"><input type="hidden" name="namespace" value="{{.Name}}"><input type="hidden" name="legacy_origin" value="{{.Origin}}"><input name="digest" type="hidden" value="{{.Review}}">
 <label><input required name="backup" type="checkbox" value="yes">{{if .EN}}I verified my backups and approve this import{{else}}بازیابی نسخه‌های پشتیبان را بررسی کرده‌ام و انتقال را تأیید می‌کنم{{end}}</label>
 {{template "auth" .}}<button name="mode" value="commit">{{if .EN}}Commit reviewed data{{else}}انتقال نهایی داده‌های بررسی‌شده{{end}}</button></form>
-{{else}}<form method="post" autocomplete="off"><input type="hidden" name="service" value="broka">
+{{else}}<form method="post" enctype="multipart/form-data" autocomplete="off"><h3>{{if .EN}}Upload a Broka JSONL export{{else}}بارگذاری خروجی JSONL بروکا{{end}}</h3>
+{{template "auth" .}}
 <label>{{if .EN}}Stable source ID{{else}}شناسهٔ ثابت مبدأ{{end}}<input required name="namespace" dir="ltr" pattern="[A-Za-z0-9_\-]{1,48}"></label>
+<label>{{if .EN}}Original site URL, including any base path (optional){{else}}نشانی اصلی سایت قدیمی همراه با مسیر پایه (اختیاری){{end}}<input type="url" name="legacy_origin" maxlength="2048" dir="ltr"></label>
+<label>JSONL · 512 MiB<input name="archive" type="file" accept=".jsonl,.ndjson" required></label>
+<button type="submit">{{if .EN}}Upload and validate{{else}}بارگذاری و اعتبارسنجی{{end}}</button></form>
+<form method="post" autocomplete="off"><h3>{{if .EN}}Database or local file{{else}}پایگاه داده یا فایل روی سرور{{end}}</h3><input type="hidden" name="service" value="broka">
+<label>{{if .EN}}Stable source ID{{else}}شناسهٔ ثابت مبدأ{{end}}<input required name="namespace" dir="ltr" pattern="[A-Za-z0-9_\-]{1,48}"></label>
+<label>{{if .EN}}Original site URL, including any base path (optional){{else}}نشانی اصلی سایت قدیمی همراه با مسیر پایه (اختیاری){{end}}<input type="url" name="legacy_origin" maxlength="2048" dir="ltr"></label>
 <select name="format"><option value="xenforo">XenForo</option><option value="phpbb">phpBB</option><option value="jsonl">JSONL · migration-ID.jsonl</option></select>
 <label>MySQL DSN · read-only<input type="password" dir="ltr" name="mysql"></label>
 <label>{{if .EN}}Table prefix (optional){{else}}پیشوند جدول‌ها (اختیاری){{end}}<input name="prefix"></label>
@@ -50,9 +57,9 @@
 {{if lt (len .Installed) 2}}<form method="post" autocomplete="off">
 <h3>01　{{if .EN}}Service and server{{else}}انتخاب سرویس و سرور{{end}}</h3>
 {{if not .Source}}<label>{{if .EN}}GitHub owner/repository or HTTPS release URL{{else}}مالک و نام مخزن گیت‌هاب یا نشانی انتشار{{end}}<input name="source" required dir="ltr" value="Broka-org/Broka"></label>{{end}}
-<div><label>{{if .EN}}Service{{else}}سرویس{{end}}<select name="service">{{range .Products}}{{if not (index $.Installed .)}}<option value="{{.}}">{{if eq . "broka"}}Broka Forum{{else if eq . "blog"}}Broka Blog{{end}}</option>{{end}}{{end}}</select></label>
+<div><label>{{if .EN}}Service{{else}}سرویس{{end}}<select name="service">{{range .Products}}{{if not (index $.Installed .)}}<option value="{{.}}">{{if eq . "broka"}}Broka{{end}}</option>{{end}}{{end}}</select></label>
 <label>{{if .EN}}Local port{{else}}درگاه محلی{{end}}<input type="number" name="port" required min="1024" max="65535"></label></div>
-<label>{{if .EN}}Forum and Blog packages{{else}}بسته‌های فروم و بلاگ{{end}}<select name="preset">
+<label>{{if .EN}}Broka packages{{else}}بسته‌های بروکا{{end}}<select name="preset">
 <option value="modern">{{if .EN}}Modern theme{{else}}قالب امروزی{{end}}</option>
 <option value="classic">{{if .EN}}Classic theme{{else}}قالب کلاسیک{{end}}</option>
 <option value="buddy">{{if .EN}}Buddy 2005{{else}}دوست بنفش{{end}}</option>

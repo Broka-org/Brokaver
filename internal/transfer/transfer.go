@@ -19,6 +19,10 @@ import (
 )
 
 type Record struct {
+	Wall   int64  `json:"wall,omitempty"`
+	Parent int64  `json:"parent,omitempty"`
+	Syntax string `json:"syntax,omitempty"`
+
 	Kind     string `json:"kind"`
 	ID       int64  `json:"id"`
 	Name     string `json:"name,omitempty"`
@@ -46,6 +50,10 @@ func (v Record) valid() bool {
 		return v.Name != ""
 	case "topic":
 		return v.Name != "" && v.Category > 0
+	case "profile":
+		return v.Wall > 0 && len(v.Body) <= 1000000
+	case "comment":
+		return v.Parent > 0 && len(v.Body) <= 1000000
 	case "post":
 		return v.Topic > 0 && len(v.Body) <= 1000000
 	}
@@ -62,12 +70,12 @@ func Import(ctx context.Context, db *pgxpool.Pool, src string, in io.Reader, app
 	}
 	defer tx.Rollback(context.Background())
 	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(4732002);
- CREATE TEMP TABLE stage(kind text,old bigint,name text,email text,author bigint,category bigint,topic bigint,body text,created timestamptz,views bigint,root bool,locked bool,pinned bool, dest bigint,PRIMARY KEY(kind,old)) ON COMMIT DROP`); err != nil {
+ CREATE TEMP TABLE stage(kind text,old bigint,name text,email text,author bigint,category bigint,topic bigint,body text,created timestamptz,views bigint,root bool,locked bool,pinned bool,wall bigint,parent bigint,original jsonb, dest bigint,PRIMARY KEY(kind,old)) ON COMMIT DROP`); err != nil {
 		return s, err
 	}
 	scan := bufio.NewScanner(in)
 	scan.Buffer(make([]byte, 65536), 6<<20)
-	cols := strings.Fields("kind old name email author category topic body created views root locked pinned")
+	cols := strings.Fields("kind old name email author category topic body created views root locked pinned wall parent original")
 	line := 0
 	s.Read, err = tx.CopyFrom(ctx, pgx.Identifier{"stage"}, cols, pgx.CopyFromFunc(func() ([]any, error) {
 		for scan.Scan() {
@@ -91,7 +99,16 @@ func Import(ctx context.Context, db *pgxpool.Pool, src string, in io.Reader, app
 			if v.Created > 0 {
 				created = time.Unix(v.Created, 0)
 			}
-			return []any{v.Kind, v.ID, v.Name, v.Email, v.User, v.Category, v.Topic, v.Body, created, v.Views, v.Root, v.Locked, v.Pinned}, nil
+			if v.Syntax != "" && v.Syntax != "xenforo" && v.Syntax != "phpbb" {
+				return nil, fmt.Errorf("unknown body syntax")
+			}
+			if v.Body != "" {
+				v.Body = refs(src, v.Body)
+				if v.Syntax != "" {
+					v.Body = convert(v.Body, v.Syntax == "phpbb")
+				}
+			}
+			return []any{v.Kind, v.ID, v.Name, v.Email, v.User, v.Category, v.Topic, v.Body, created, v.Views, v.Root, v.Locked, v.Pinned, v.Wall, v.Parent, string(raw)}, nil
 		}
 		return nil, scan.Err()
 	}))
@@ -101,6 +118,13 @@ func Import(ctx context.Context, db *pgxpool.Pool, src string, in io.Reader, app
 	if s.Read == 0 {
 		return s, fmt.Errorf("empty input")
 	}
+	var conflicts int64
+	if err = tx.QueryRow(ctx, `SELECT count(*) FROM stage s JOIN legacy_source l ON l.source=$1 AND s.kind=l.kind AND s.old=l.old_id WHERE s.original<>l.original`, src).Scan(&conflicts); err != nil {
+		return s, err
+	}
+	if conflicts != 0 {
+		return s, fmt.Errorf("%d existing source records have changed, stopping without overwriting", conflicts)
+	}
 	res, err := tx.Exec(ctx, "DELETE FROM stage s USING legacy l WHERE l.source=$1 AND l.kind=s.kind AND l.old_id=s.old", src)
 	if err != nil {
 		return s, err
@@ -108,7 +132,7 @@ func Import(ctx context.Context, db *pgxpool.Pool, src string, in io.Reader, app
 	s.Skipped = res.RowsAffected()
 	s.Inserted = s.Read - s.Skipped
 	// Allocate all identifiers before resolving references. Input order is irrelevant.
-	for _, k := range []struct{ name, table string }{{"user", "users"}, {"category", "categories"}, {"topic", "topics"}, {"post", "posts"}} {
+	for _, k := range []struct{ name, table string }{{"user", "users"}, {"category", "categories"}, {"topic", "topics"}, {"post", "posts"}, {"profile", "social"}, {"comment", "social_comments"}} {
 		_, err = tx.Exec(ctx, "UPDATE stage SET dest=nextval(pg_get_serial_sequence('"+k.table+"','id')) WHERE kind=$1", k.name)
 		if err != nil {
 			return s, err
@@ -118,6 +142,7 @@ func Import(ctx context.Context, db *pgxpool.Pool, src string, in io.Reader, app
 		return s, err
 	}
 	for _, q := range []string{
+		`INSERT INTO legacy_source SELECT $1,kind,old,original FROM stage`,
 		`INSERT INTO users(id,name,email,joined,listed) OVERRIDING SYSTEM VALUE SELECT dest,name,nullif(email,''),created,false FROM stage WHERE kind='user'`,
 		`INSERT INTO categories(id,fa,en,access,icon,color) OVERRIDING SYSTEM VALUE SELECT dest,name,name,2,'messages-square','blue' FROM stage WHERE kind='category'`,
 		`INSERT INTO topics(id,uid,cid,title,created,active,views,locked,pinned) OVERRIDING SYSTEM VALUE
@@ -128,6 +153,12 @@ func Import(ctx context.Context, db *pgxpool.Pool, src string, in io.Reader, app
  SELECT s.dest,u.new_id,t.new_id,s.body,s.created,s.root FROM stage s
  LEFT JOIN legacy u ON u.source=$1 AND u.kind='user' AND u.old_id=s.author
  LEFT JOIN legacy t ON t.source=$1 AND t.kind='topic' AND t.old_id=s.topic WHERE s.kind='post'`,
+		`INSERT INTO social(id,uid,wall,body,audience,created) OVERRIDING SYSTEM VALUE SELECT s.dest,a.new_id,w.new_id,s.body,'public',s.created FROM stage s
+ LEFT JOIN legacy a ON a.source=$1 AND a.kind='user' AND a.old_id=s.author
+ LEFT JOIN legacy w ON w.source=$1 AND w.kind='user' AND w.old_id=s.wall WHERE s.kind='profile'`,
+		`INSERT INTO social_comments(id,entry,uid,body,created) OVERRIDING SYSTEM VALUE SELECT s.dest,w.new_id,a.new_id,s.body,s.created FROM stage s
+ LEFT JOIN legacy a ON a.source=$1 AND a.kind='user' AND a.old_id=s.author
+ LEFT JOIN legacy w ON w.source=$1 AND w.kind='profile' AND w.old_id=s.parent WHERE s.kind='comment'`,
 		`UPDATE topics SET active=agg.at,replies=agg.n FROM (SELECT p.tid,max(p.created) AS at,count(*) FILTER(WHERE NOT p.root) AS n FROM posts p
  JOIN (SELECT DISTINCT p.tid FROM stage s JOIN posts p ON p.id=s.dest WHERE s.kind='post') changed ON changed.tid=p.tid
  WHERE NOT p.hidden GROUP BY p.tid) agg WHERE topics.id=agg.tid`,
@@ -146,6 +177,12 @@ func Import(ctx context.Context, db *pgxpool.Pool, src string, in io.Reader, app
 	}
 	if invalid != 0 {
 		return s, fmt.Errorf("%d topics without a root post", invalid)
+	}
+	if err = tx.QueryRow(ctx, `SELECT count(*) FROM stage s CROSS JOIN LATERAL regexp_matches(s.body,'/ref/'||$1||'/(user|topic|post)/([0-9]+)','g') m WHERE NOT EXISTS(SELECT FROM legacy l WHERE l.source=$1 AND l.kind=m[1] AND l.old_id=m[2]::bigint)`, src).Scan(&invalid); err != nil {
+		return s, err
+	}
+	if invalid != 0 {
+		return s, fmt.Errorf("%d unresolved inline references, transaction canceled", invalid)
 	}
 	if apply {
 		return s, tx.Commit(ctx)

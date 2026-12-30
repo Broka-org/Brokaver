@@ -159,7 +159,7 @@ func manage(parent context.Context, v url.Values, d map[string]any) (string, err
 			return "", denied
 		}
 		return migrate(ctx, s, v, d)
-	case "packages", "install-item", "remove-item":
+	case "packages", "install-item", "remove-item", "enable-item", "disable-item":
 		args := []string{"packages"}
 		if op != "packages" {
 			args = append(args, strings.TrimSuffix(op, "-item"), v.Get("item"), v.Get("digest"))
@@ -175,6 +175,7 @@ func manage(parent context.Context, v url.Values, d map[string]any) (string, err
 				Items []struct {
 					catalog.Item
 					Installed int64
+					Disabled  bool
 				}
 				Online bool
 			}
@@ -227,6 +228,22 @@ func migrate(ctx context.Context, s state, v url.Values, d map[string]any) (stri
 			return "", denied
 		}
 	}
+	origin := strings.TrimRight(strings.TrimSpace(v.Get("legacy_origin")), "/")
+	if origin != "" {
+		u, err := url.Parse(origin)
+		if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || len(origin) > 2048 {
+			return "", errors.New("invalid legacy origin")
+		}
+	}
+	staged, uploaded := d["exportPath"].(string)
+	if uploaded {
+		if op != "preview" || v.Get("format") != "jsonl" {
+			return "", denied
+		}
+		if _, err := os.Lstat(file); !os.IsNotExist(err) {
+			return "", errors.New("staging file exists. Review it or discard it before uploading again")
+		}
+	}
 	if op == "preview" && v.Get("format") != "jsonl" {
 		if v.Get("mysql") == "" {
 			return "", denied
@@ -244,11 +261,15 @@ func migrate(ctx context.Context, s state, v url.Values, d map[string]any) (stri
 			return "", errors.New("export failed")
 		}
 	}
-	st, e := os.Lstat(file)
+	input := file
+	if uploaded {
+		input = staged
+	}
+	st, e := os.Lstat(input)
 	if e != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 {
 		return "", errors.New("use a regular staging file with mode 0600")
 	}
-	f, e := os.Open(file)
+	f, e := os.Open(input)
 	if e != nil {
 		return "", denied
 	}
@@ -263,10 +284,11 @@ func migrate(ctx context.Context, s state, v url.Values, d map[string]any) (stri
 	}
 	args := []string{"-source", src}
 	ticket := file + ".review"
+	proof := digest + "\n" + item.SHA256 + "\n" + origin
 	commit := op == "commit"
 	if commit {
 		b, e := os.ReadFile(ticket)
-		if e != nil || digest != string(b) || digest != v.Get("digest") || v.Get("backup") != "yes" {
+		if e != nil || proof != string(b) || digest != v.Get("digest") || v.Get("backup") != "yes" {
 			return "", denied
 		}
 		args = append(args, "-apply")
@@ -274,14 +296,23 @@ func migrate(ctx context.Context, s state, v url.Values, d map[string]any) (stri
 		os.Remove(ticket)
 	}
 	cmd := exec.CommandContext(ctx, path, args...)
-	cmd.Env = env(s)
+	for _, pair := range env(s) {
+		if !strings.HasPrefix(pair, "BROKA_LEGACY_ORIGIN=") {
+			cmd.Env = append(cmd.Env, pair)
+		}
+	}
+	cmd.Env = append(cmd.Env, "BROKA_LEGACY_ORIGIN="+origin)
 	cmd.Stdin = f
 	out, e := cmd.CombinedOutput()
 	if e != nil || !strings.HasPrefix(string(out), "commit=") {
 		return "", errors.New("import failed. Verify the archive and database")
 	}
 	if !commit {
-		if atomic(ticket, []byte(digest), 0600) != nil {
+		if uploaded && os.Link(staged, file) != nil {
+			return "", denied
+		}
+		d["Origin"] = origin
+		if atomic(ticket, []byte(proof), 0600) != nil {
 			return "", denied
 		}
 		d["Review"] = digest

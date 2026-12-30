@@ -58,6 +58,8 @@ func Export(ctx context.Context, dsn, kind, prefix string, out io.Writer) error 
 			"SELECT node_id,title FROM {p}node WHERE node_type_id='Forum'",
 			"SELECT t.thread_id,t.title,t.node_id,COALESCE(u.user_id,0),t.post_date,t.view_count,NOT t.discussion_open,t.sticky" + xf,
 			`SELECT p.post_id,p.thread_id,COALESCE(a.user_id,0),p.message,p.post_date,p.post_id=t.first_post_id FROM {p}post p JOIN {p}thread t ON t.thread_id=p.thread_id LEFT JOIN {p}user a ON a.user_id=p.user_id WHERE p.message_state='visible' AND t.discussion_state='visible' AND t.discussion_type<>'redirect'`,
+			`SELECT p.profile_post_id,p.profile_user_id,COALESCE(a.user_id,0),p.message,p.post_date FROM {p}profile_post p JOIN {p}user w ON w.user_id=p.profile_user_id LEFT JOIN {p}user a ON a.user_id=p.user_id WHERE p.message_state='visible'`,
+			`SELECT c.profile_post_comment_id,c.profile_post_id,COALESCE(a.user_id,0),c.message,c.comment_date FROM {p}profile_post_comment c JOIN {p}profile_post p ON p.profile_post_id=c.profile_post_id JOIN {p}user w ON w.user_id=p.profile_user_id LEFT JOIN {p}user a ON a.user_id=c.user_id WHERE p.message_state='visible' AND c.message_state='visible'`,
 		}
 	case "phpbb":
 		if prefix == "" {
@@ -92,7 +94,7 @@ func Export(ctx context.Context, dsn, kind, prefix string, out io.Writer) error 
 			return err
 		}
 		for rows.Next() {
-			v := Record{Kind: []string{"user", "category", "topic", "post"}[i]}
+			v := Record{Kind: []string{"user", "category", "topic", "post", "profile", "comment"}[i]}
 			switch i {
 			case 0:
 				err = rows.Scan(&v.ID, &v.Name, &v.Email, &v.Created)
@@ -102,7 +104,13 @@ func Export(ctx context.Context, dsn, kind, prefix string, out io.Writer) error 
 				err = rows.Scan(&v.ID, &v.Name, &v.Category, &v.User, &v.Created, &v.Views, &v.Locked, &v.Pinned)
 			case 3:
 				err = rows.Scan(&v.ID, &v.Topic, &v.User, &v.Body, &v.Created, &v.Root)
-				v.Body = convert(v.Body, kind == "phpbb")
+				v.Syntax = kind
+			case 4:
+				err = rows.Scan(&v.ID, &v.Wall, &v.User, &v.Body, &v.Created)
+				v.Syntax = kind
+			case 5:
+				err = rows.Scan(&v.ID, &v.Parent, &v.User, &v.Body, &v.Created)
+				v.Syntax = kind
 			}
 			if err != nil {
 				rows.Close()
@@ -114,7 +122,7 @@ func Export(ctx context.Context, dsn, kind, prefix string, out io.Writer) error 
 			if v.Kind == "user" && v.ID == 0 {
 				haveZeroUser = true
 			}
-			if !haveZeroUser && (v.Kind == "topic" || v.Kind == "post") && v.User == 0 {
+			if !haveZeroUser && i >= 2 && v.User == 0 {
 				if err = enc.Encode(Record{Kind: "user", ID: 0, Name: "Guest-" + kind + "-" + prefix}); err != nil {
 					rows.Close()
 					return err

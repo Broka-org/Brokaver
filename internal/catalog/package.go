@@ -42,7 +42,7 @@ func (x Index) Validate() error {
 			return invalid
 		}
 		for _, t := range i.Targets {
-			if !slices.Contains([]string{"forum", "blog", "messenger"}, t) || !i.Supports(t) {
+			if !(t == "forum" || t == "messenger" || x.Version < 16 && t == "blog") || !i.Supports(t) {
 				return invalid
 			}
 			for _, dep := range i.Requires {
@@ -57,7 +57,7 @@ func (x Index) Validate() error {
 	}
 	for _, i := range x.Items {
 		if i.Kind == "runtime" {
-			if (i.ID != "forum-engine" && i.ID != "blog-engine") || i.File != i.ID+"-linux-amd64" || i.Revision != 0 || i.Engine {
+			if (i.ID != "forum-engine" && (x.Version >= 16 || i.ID != "blog-engine")) || i.File != i.ID+"-linux-amd64" || i.Revision != 0 || i.Engine {
 				return invalid
 			}
 			continue
@@ -87,7 +87,12 @@ func (i Item) Unpack(payload []byte) (Bundle, error) {
 			return Bundle{}, invalid
 		}
 		switch name {
-		case "server.lua", "page.html", "queries.json", "forum.html", "blog.html", "messenger.html", "shared.html", "policy.json", "rules.json":
+		case "blog.html":
+			if i.Supports("blog") && i.Kind == "plugin" {
+				continue
+			}
+			return Bundle{}, invalid
+		case "server.lua", "page.html", "queries.json", "forum.html", "messenger.html", "shared.html", "policy.json", "rules.json":
 			if i.Kind != "plugin" {
 				return Bundle{}, invalid
 			}
