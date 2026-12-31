@@ -16,8 +16,10 @@ Start bin/broka-setup -root "$HOME/broka-data" without a source flag to use the 
 
 ## Signed downloads
 
-[Standalone Linux amd64 installer](https://raw.githubusercontent.com/Broka-org/Broka-Packages/signed/installer/brokaver-linux-amd64) · [Receipt and offline installation](https://github.com/Broka-org/Broka-Packages/tree/signed). SHA-256 for the standalone 18 build is `0b426f638944f34afbfd4d00ee6c4528e2c7e5dfcffe4197c6b81f71a568ed2f`.
+[Standalone Linux amd64 installer](https://raw.githubusercontent.com/Broka-org/Broka-Packages/signed/installer/brokaver-linux-amd64) · [Receipt and offline installation](https://github.com/Broka-org/Broka-Packages/tree/signed). SHA-256 for the standalone 18.1 build is `cf4528b1c0f74f8d3701bdb6067d7f75d76840f9bd00a017eea173b2e5557161`.
 
 Automatic selection compares GitHub Releases and the signed combined branch. It requires a complete trusted community release at version 17 or later. A custom source or key keeps its own trust boundary. The original v17 program catalog remains available unchanged.
 
 [Broka AI setup](https://github.com/Broka-org/Broka/blob/main/docs/release-18.md) is optional. You can install AI tools with any theme and add a provider later. The wizard sends credentials to the bootstrap process only. It keeps the provider token out of the installer state file.
+
+Brokaver 18.1 stages the selected official packages and dependencies before database initialization, using versioned URLs and signed hash checks across the two official distribution channels. Offline and custom sources remain isolated. Temporary files are removed when setup returns. The original v18 binaries are unchanged.

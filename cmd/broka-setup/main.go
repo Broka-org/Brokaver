@@ -126,6 +126,9 @@ func channel(s string) string {
 
 // Keep local directories, third-party mirrors and alternate trust roots isolated.
 func releaseReceipt(ctx context.Context, s *state) ([]byte, error) {
+	return resolveRelease(ctx, s, nil)
+}
+func resolveRelease(ctx context.Context, s *state, packages *releases.Feed) ([]byte, error) {
 	if s.Key != catalog.DefaultKey || (s.Source != catalog.Programs && s.Source != releases.Mirror) {
 		return catalog.Fetch(ctx, s.Source, "catalog.json", 256<<10)
 	}
@@ -138,6 +141,9 @@ func releaseReceipt(ctx context.Context, s *state) ([]byte, error) {
 	}
 	if p := s.Env["BROKA_PACKAGE_CATALOG"]; p == "" || p == catalog.Packages || p == releases.Mirror {
 		s.Env["BROKA_PACKAGE_CATALOG"] = feeds.Packages.Source
+		if packages != nil {
+			*packages = feeds.Packages
+		}
 	}
 	s.Source = feeds.Programs.Source
 	return feeds.Programs.Receipt, nil
@@ -198,7 +204,8 @@ func apply(ctx context.Context, id string, v url.Values, upgrade bool) (string, 
 		}
 		s = state{Source: origin, Key: catalog.Key(), Origin: base, Env: map[string]string{"LISTEN": listen, "DATABASE_URL": d, "BASE_URL": base, "BROKA_MFA_KEY": token()}}
 	}
-	receipt, e := releaseReceipt(ctx, &s)
+	var packages releases.Feed
+	receipt, e := resolveRelease(ctx, &s, &packages)
 	if e != nil {
 		return "", errors.New("cannot download release index")
 	}
@@ -214,7 +221,7 @@ func apply(ctx context.Context, id string, v url.Values, upgrade bool) (string, 
 	if !ok || item.Kind != "program" || item.File != id+"-linux-amd64" {
 		return "", errors.New("product unavailable")
 	}
-	data, e := item.Get(ctx, s.Source)
+	data, e := releaseFile(ctx, item, s.Source, s.Key, idx.Version)
 	if e != nil {
 		return "", errors.New("download or integrity check failed")
 	}
@@ -243,6 +250,21 @@ func apply(ctx context.Context, id string, v url.Values, upgrade bool) (string, 
 		action = "admin"
 	}
 	cmd := exec.CommandContext(ctx, s.File, action)
+	if selection := selectedPackages(v); !upgrade && len(selection) > 0 && packages.Source != "" && os.Getenv("BROKA_PACKAGE_CATALOG") == "" {
+		dir, err := os.MkdirTemp(*target, ".install-")
+		if err != nil {
+			return "", errors.New("cannot prepare temporary package directory")
+		}
+		defer os.RemoveAll(dir)
+		abs, err := filepath.Abs(dir)
+		if err != nil {
+			return "", errors.New("invalid installation directory")
+		}
+		if err = stageSelection(ctx, abs, packages, selection); err != nil {
+			return "", err
+		}
+		s.Env["BROKA_PACKAGE_CATALOG"] = abs
+	}
 	cmd.Env = env(s)
 	if !upgrade {
 		cmd.Env = append(cmd.Env, "BROKA_BOOTSTRAP=1", "BROKA_PRESET="+v.Get("preset"), "BROKA_NAME="+v.Get("name"), "BROKA_EMAIL="+v.Get("email"), "BROKA_PASSWORD="+v.Get("password"))
