@@ -16,6 +16,8 @@ Start bin/broka-setup -root "$HOME/broka-data" without a source flag to use the 
 
 ## Signed downloads
 
-[Standalone Linux amd64 installer](https://raw.githubusercontent.com/Broka-org/Broka-Packages/signed/installer/brokaver-linux-amd64) · [Receipt and offline installation](https://github.com/Broka-org/Broka-Packages/tree/signed). SHA-256 for the standalone 17.1 build is `a791b01ea6b18944a082dcf86487d06912c9b097ce302091d63d454852138197`.
+[Standalone Linux amd64 installer](https://raw.githubusercontent.com/Broka-org/Broka-Packages/signed/installer/brokaver-linux-amd64) · [Receipt and offline installation](https://github.com/Broka-org/Broka-Packages/tree/signed). SHA-256 for the standalone 18 build is `0b426f638944f34afbfd4d00ee6c4528e2c7e5dfcffe4197c6b81f71a568ed2f`.
 
 Automatic selection compares GitHub Releases and the signed combined branch. It requires a complete trusted community release at version 17 or later. A custom source or key keeps its own trust boundary. The original v17 program catalog remains available unchanged.
+
+[Broka AI setup](https://github.com/Broka-org/Broka/blob/main/docs/release-18.md) is optional. You can install AI tools with any theme and add a provider later. The wizard sends credentials to the bootstrap process only. It keeps the provider token out of the installer state file.

@@ -87,7 +87,7 @@ func env(s state) []string {
 	out := []string{}
 	for _, v := range os.Environ() {
 		k, _, _ := strings.Cut(v, "=")
-		if _, ok := s.Env[k]; !ok && k != "BROKA_PASSWORD" && k != "BROKA_EMAIL" && k != "BROKA_NAME" && k != "BROKA_PRESET" && k != "BROKA_BOOTSTRAP" {
+		if _, ok := s.Env[k]; !ok && k != "BROKA_PASSWORD" && k != "BROKA_EMAIL" && k != "BROKA_NAME" && k != "BROKA_PRESET" && k != "BROKA_BOOTSTRAP" && k != "BROKA_AI_TOKEN" && k != "BROKA_AI_SETUP" && k != "BROKA_AI_INSTALL" {
 			out = append(out, v)
 		}
 	}
@@ -246,6 +246,16 @@ func apply(ctx context.Context, id string, v url.Values, upgrade bool) (string, 
 	cmd.Env = env(s)
 	if !upgrade {
 		cmd.Env = append(cmd.Env, "BROKA_BOOTSTRAP=1", "BROKA_PRESET="+v.Get("preset"), "BROKA_NAME="+v.Get("name"), "BROKA_EMAIL="+v.Get("email"), "BROKA_PASSWORD="+v.Get("password"))
+		if v.Get("ai_setup") == "on" || v.Get("ai_install") == "on" {
+			cmd.Env = append(cmd.Env, "BROKA_AI_INSTALL=yes")
+		}
+		if v.Get("ai_setup") == "on" {
+			cmd.Env = append(cmd.Env, "BROKA_AI_SETUP=yes")
+			for _, k := range []string{"url", "model", "vision", "audio", "token"} {
+				v0 := strings.TrimSpace(v.Get("ai_" + k))
+				cmd.Env = append(cmd.Env, "BROKA_AI_"+strings.ToUpper(k)+"="+v0)
+			}
+		}
 	}
 	if cmd.Run() != nil {
 		return "", errors.New("database, migration or account check failed. Use an empty database on first install")

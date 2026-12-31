@@ -66,11 +66,22 @@
 <option value="forum2002">{{if .EN}}Forum 2002{{else}}انجمن ۱۳۸۱{{end}}</option>
 <option value="aqua">{{if .EN}}Aqua Windows{{else}}پنجره‌های آبی{{end}}</option>
 <option value="dialup">{{if .EN}}Dial-up BBS{{else}}پایانهٔ دایال‌آپ{{end}}</option>
+<option value="paper">{{if .EN}}Paper{{else}}کاغذ{{end}}</option>
+<option value="lagoon">{{if .EN}}Lagoon{{else}}تالاب{{end}}</option>
 <option value="plain">{{if .EN}}Core only{{else}}فقط هسته{{end}}</option>
 <option value="*">{{if .EN}}All compatible packages{{else}}همهٔ بسته‌های سازگار{{end}}</option></select></label>
 <label>{{if .EN}}Public URL{{else}}نشانی سایت با HTTPS{{end}}<input type="url" name="base" dir="ltr" required></label>
 <label>{{if .EN}}Empty database URL{{else}}نشانی پایگاه دادهٔ خالی{{end}} · PostgreSQL<input type="password" name="dsn" dir="ltr" required></label>
 <h3>02　{{if .EN}}First administrator{{else}}تعریف مدیر اصلی{{end}}</h3>
 <div><label>{{if .EN}}Name{{else}}نام{{end}}<input name="name" required maxlength="40"></label><label>{{if .EN}}Email{{else}}ایمیل{{end}}<input type="email" dir="ltr" required name="email"></label><label>{{if .EN}}Password (12+){{else}}گذرواژه (حداقل ۱۲ نویسه){{end}}<input name="password" type="password" required minlength="12" autocomplete="new-password"></label><label>{{if .EN}}Repeat password{{else}}تکرار گذرواژه{{end}}<input name="repeat" type="password" required minlength="12" autocomplete="new-password"></label></div>
+<details><summary>✦ {{if .EN}}Broka AI · optional connection{{else}}بروکا AI · اتصال اختیاری{{end}}</summary>
+<p>{{if .EN}}You can also configure this later under Administration. OpenAI-compatible base URL including version. No calls during installation. Each member controls sharing. Independent of Broka Lab.{{else}}می‌توانید بعداً هم از پنل مدیریت اقدام کنید. نشانی پایهٔ سازگار با OpenAI را همراه نسخه وارد کنید. هنگام نصب درخواستی فرستاده نمی‌شود. هر کاربر دربارهٔ اشتراک‌گذاری تصمیم می‌گیرد. جدا از بروکالب.{{end}}</p>
+<label><input name="ai_install" type="checkbox">{{if .EN}}Add the nine AI tools without a connection{{else}}هر ۹ ابزار را بدون اتصال هم نصب کن{{end}}</label>
+<label><input name="ai_setup" type="checkbox">{{if .EN}}Install tools and save encrypted connection{{else}}ابزارها را نصب و اتصال را رمزگذاری و ذخیره کن{{end}}</label>
+<label>API URL<input name="ai_url" dir="ltr" placeholder="https://…/v1"></label>
+<label>{{if .EN}}Text model{{else}}مدل متن{{end}}<input name="ai_model" dir="ltr"></label>
+<label>{{if .EN}}Vision model · optional{{else}}مدل تصویر · اختیاری{{end}}<input name="ai_vision" dir="ltr"></label>
+<label>{{if .EN}}Speech to text model · optional{{else}}مدل گفتار به متن · اختیاری{{end}}<input name="ai_audio" dir="ltr"></label>
+<label>API key<input name="ai_token" type="password" dir="ltr" autocomplete="new-password"></label></details>
 <h3>03　{{if .EN}}Verify and install{{else}}تأیید و نصب{{end}}</h3><label>{{if .EN}}Setup token from terminal{{else}}کد نصب از ترمینال سرور{{end}}<input name="token" required type="password" dir="ltr" autocomplete="off"></label>
 <button name="mode" value="install">{{if .EN}}Download verified release and install{{else}}دریافت نسخهٔ امضاشده و نصب{{end}}</button></form>{{end}}<footer>بروکا · توسعه داده شده توسط تایماز</footer></main></html>
