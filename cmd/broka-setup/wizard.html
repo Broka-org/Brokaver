@@ -25,7 +25,7 @@
 {{if not .Online}}{{if $.EN}}Offline or unverified catalog. Only removal is available.{{else}}فهرست گیت‌هاب در دسترس یا معتبر نیست. فقط امکان حذف فراهم است.{{end}}{{end}}
 {{if .Items}}<p>{{if $.EN}}Native packages include a signed executable with product permissions.{{else}}بسته‌های بومی شامل پردازهٔ امضاشده با دسترسی‌های محصول هستند.{{end}}</p>{{end}}
 {{range .Items}}<form method="post">
-<b dir="auto">{{if $.EN}}{{.English}}{{else}}{{.Name}}{{end}} · {{.ID}} {{if .Installed}}✓ v{{.Installed}}{{end}}</b>
+<b dir="auto">{{if $.EN}}{{.English}}{{else}}{{.Name}}{{end}}{{if ne .ID "messenger"}} · {{.ID}}{{end}} {{if .Installed}}✓ v{{.Installed}}{{end}}</b>
 <input type="hidden" name="service" value="{{$.Chosen}}"><input type="hidden" name="item" value="{{.ID}}"><input type="hidden" name="digest" value="{{.SHA256}}">
 {{template "auth" $}}<div>{{if gt .Revision .Installed}}<button name="mode" value="install-item">{{if $.EN}}Install with dependencies{{else}}نصب همراه پیش‌نیازها{{end}} · v{{.Revision}}</button>{{else if and .Engine .Installed (eq .Installed .Revision)}}<button name="mode" value="install-item">{{if $.EN}}Refresh signed engine{{else}}به‌روزرسانی پردازهٔ امضاشده{{end}}</button>{{end}}
 {{if .Installed}}{{if .Disabled}}<button name="mode" value="enable-item">{{if $.EN}}Enable{{else}}فعال‌سازی{{end}}</button>{{else}}<button name="mode" value="disable-item">{{if $.EN}}Disable{{else}}غیرفعال‌سازی{{end}}</button>{{end}}<button class="remove" value="remove-item" name="mode">{{if $.EN}}Uninstall{{else}}حذف از سایت{{end}}</button>{{end}}</div></form>{{end}}</details>{{end}}
@@ -46,7 +46,7 @@
 <select name="format"><option value="xenforo">XenForo</option><option value="phpbb">phpBB</option><option value="jsonl">JSONL · migration-ID.jsonl</option></select>
 <label>MySQL DSN · read-only<input type="password" dir="ltr" name="mysql"></label>
 <label>{{if .EN}}Table prefix (optional){{else}}پیشوند جدول‌ها (اختیاری){{end}}<input name="prefix"></label>
-{{template "auth" .}}<button name="mode" value="preview">{{if .EN}}Validate without saving to the forum{{else}}اعتبارسنجی بدون ذخیره در انجمن{{end}}</button>
+{{template "auth" .}}<button name="mode" value="preview">{{if .EN}}Validate without saving to Broka{{else}}اعتبارسنجی بدون ذخیره در بروکا{{end}}</button>
 <button class="remove" name="mode" value="discard">{{if .EN}}Delete local staging file only{{else}}حذف فقط فایل میانی محلی{{end}}</button></form>{{end}}</details>{{end}}
 {{define "auth"}}<input required type="password" name="token" autocomplete="off" placeholder="{{if .EN}}Local management token{{else}}کد مدیریت محلی{{end}}">{{end}}
 {{range $id,$v:=.Installed}}<form method="post"><b>{{$id}} · v{{$v}}</b><input name="service" type="hidden" value="{{$id}}"><input required type="password" autocomplete="off" name="token" placeholder="{{if $.EN}}Setup token{{else}}کد نصب در ترمینال{{end}}">{{with index $.Running $id}}<span>● {{if $.EN}}Managed{{else}}در حال اجرا{{end}} · v{{.}}</span>
@@ -70,6 +70,7 @@
 <option value="lagoon">{{if .EN}}Lagoon{{else}}تالاب{{end}}</option>
 <option value="plain">{{if .EN}}Core only{{else}}فقط هسته{{end}}</option>
 <option value="*">{{if .EN}}All compatible packages{{else}}همهٔ بسته‌های سازگار{{end}}</option></select></label>
+<label class="inline"><input type="checkbox" name="messages"> {{if .EN}}Include encrypted private messages, groups and live rooms{{else}}نصب پیام خصوصی، گروه و چت‌روم رمزگذاری‌شده در بروکا{{end}}</label>
 <label>{{if .EN}}Public URL{{else}}نشانی سایت با HTTPS{{end}}<input type="url" name="base" dir="ltr" required></label>
 <label>{{if .EN}}Empty database URL{{else}}نشانی پایگاه دادهٔ خالی{{end}} · PostgreSQL<input type="password" name="dsn" dir="ltr" required></label>
 <h3>02　{{if .EN}}First administrator{{else}}تعریف مدیر اصلی{{end}}</h3>

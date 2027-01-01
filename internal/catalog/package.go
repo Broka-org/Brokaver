@@ -42,7 +42,7 @@ func (x Index) Validate() error {
 			return invalid
 		}
 		for _, t := range i.Targets {
-			if !(t == "forum" || t == "messenger" || x.Version < 16 && t == "blog") || !i.Supports(t) {
+			if !(t == "forum" || x.Version > 0 && x.Version < 19 && t == "messenger" || x.Version < 16 && t == "blog") || !i.Supports(t) {
 				return invalid
 			}
 			for _, dep := range i.Requires {
@@ -92,7 +92,11 @@ func (i Item) Unpack(payload []byte) (Bundle, error) {
 				continue
 			}
 			return Bundle{}, invalid
-		case "server.lua", "page.html", "queries.json", "forum.html", "messenger.html", "shared.html", "policy.json", "rules.json":
+		case "messenger.html":
+			if !i.Supports("messenger") || i.Kind != "plugin" {
+				return Bundle{}, invalid
+			}
+		case "server.lua", "page.html", "queries.json", "forum.html", "shared.html", "policy.json", "rules.json":
 			if i.Kind != "plugin" {
 				return Bundle{}, invalid
 			}

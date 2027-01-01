@@ -47,9 +47,12 @@ func releaseFile(ctx context.Context, i catalog.Item, source, key string, versio
 
 func selectedPackages(v url.Values) []string {
 	var list []string
+	if v.Get("messages") == "on" && v.Get("preset") != "*" {
+		list = append(list, "messenger")
+	}
 	preset := v.Get("preset")
 	if preset == "ai-suite" {
-		return []string{"modern", "ai-suite"}
+		return append(list, "modern", "ai-suite")
 	}
 	if preset != "" && preset != "plain" {
 		list = append(list, preset)
