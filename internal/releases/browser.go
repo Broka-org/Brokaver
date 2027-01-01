@@ -16,7 +16,7 @@ import (
 //go:embed browser.html
 var html string
 
-const Build = 19
+const Build = 20
 
 type row struct {
 	catalog.Item

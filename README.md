@@ -16,10 +16,12 @@ Start bin/broka-setup -root "$HOME/broka-data" without a source flag to use the 
 
 ## Signed downloads
 
-[Standalone Linux amd64 installer](https://raw.githubusercontent.com/Broka-org/Broka-Packages/signed/installer/brokaver-linux-amd64) · [Receipt and offline installation](https://github.com/Broka-org/Broka-Packages/tree/signed). SHA-256 for the standalone 19 build is `d6cf4eae6680a13ec82f23db4db718c93a38b0cf36ed081482edf9ab3ce9a4e9`.
+[Standalone Linux amd64 installer](https://raw.githubusercontent.com/Broka-org/Broka-Packages/signed/installer/brokaver-linux-amd64) · [Receipt and offline installation](https://github.com/Broka-org/Broka-Packages/tree/signed). SHA-256 for the standalone 20 build is `b10a33282f32a9944b8dd0ca5619bd13af1dcdbe31e6e677d880ab053d251dea`.
 
 Automatic selection compares GitHub Releases and the signed combined branch. It requires a complete trusted community release at version 17 or later. A custom source or key keeps its own trust boundary. The original v17 program catalog remains available unchanged.
 
 [Broka AI setup](https://github.com/Broka-org/Broka/blob/main/docs/release-18.md) is optional. You can install AI tools with any theme and add a provider later. The wizard sends credentials to the bootstrap process only. It keeps the provider token out of the installer state file.
 
-Brokaver 19 stages the selected official packages and dependencies before database initialization, using versioned URLs and signed hash checks across the two official distribution channels. Offline and custom sources remain isolated. Temporary files are removed when setup returns. During setup you can add [encrypted conversations](https://github.com/Broka-org/Broka/blob/main/docs/release-19.md) independently of the style and AI selection.
+Brokaver 20 stages the selected official packages and dependencies before database initialization, using versioned URLs and signed hash checks across the two official distribution channels. Offline and custom sources remain isolated. Temporary files are removed when setup returns. During setup you can add [encrypted conversations](https://github.com/Broka-org/Broka/blob/main/docs/release-19.md) independently of the style and AI selection.
+
+Brokaver 20 can create a private, encrypted snapshot and merge independent Broka installations. Review the [operator guide](docs/release-20.md) first. The converter uses [age](docs/licenses/filippo.io_age.txt) for archive encryption.

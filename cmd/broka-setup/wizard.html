@@ -29,7 +29,18 @@
 <input type="hidden" name="service" value="{{$.Chosen}}"><input type="hidden" name="item" value="{{.ID}}"><input type="hidden" name="digest" value="{{.SHA256}}">
 {{template "auth" $}}<div>{{if gt .Revision .Installed}}<button name="mode" value="install-item">{{if $.EN}}Install with dependencies{{else}}نصب همراه پیش‌نیازها{{end}} · v{{.Revision}}</button>{{else if and .Engine .Installed (eq .Installed .Revision)}}<button name="mode" value="install-item">{{if $.EN}}Refresh signed engine{{else}}به‌روزرسانی پردازهٔ امضاشده{{end}}</button>{{end}}
 {{if .Installed}}{{if .Disabled}}<button name="mode" value="enable-item">{{if $.EN}}Enable{{else}}فعال‌سازی{{end}}</button>{{else}}<button name="mode" value="disable-item">{{if $.EN}}Disable{{else}}غیرفعال‌سازی{{end}}</button>{{end}}<button class="remove" value="remove-item" name="mode">{{if $.EN}}Uninstall{{else}}حذف از سایت{{end}}</button>{{end}}</div></form>{{end}}</details>{{end}}
-{{if index .Installed "broka"}}<details {{if .Review}}open{{end}}><summary>{{if .EN}}Community migration{{else}}مهاجرت به بروکا{{end}}</summary>
+{{if index .Installed "broka"}}
+<details {{if .MergeDigest}}open{{end}}><summary>{{if .EN}}Merge another Broka database{{else}}ادغام پایگاه مستقل بروکا{{end}}</summary>
+<p>{{if .EN}}Place the encrypted snapshot in merge-NAME and its separate key in merge-NAME.key under the private installation root. Stop writes before preview. Permission grants, jobs and sessions stay archived. A matching name or email never grants access to another account.{{else}}پوشهٔ رمزگذاری‌شدهٔ merge-NAME و کلید merge-NAME.key را در مسیر خصوصی نصب قرار دهید. پیش از بررسی، نوشتن را متوقف کنید. دسترسی‌های مدیریتی و نشست‌ها در آرشیو می‌مانند. حساب‌های دارای نام یا ایمیل یکسان جدا منتقل می‌شوند.{{end}}</p>
+<form method="post">{{template "auth" .}}<input type="hidden" name="service" value="broka">
+{{if .MergeDigest}}<code dir="ltr">{{.MergeSource}} · {{.MergeDigest}}</code>
+<input type="hidden" name="namespace" value="{{.MergeSource}}"><input type="hidden" name="digest" value="{{.MergeDigest}}">
+<label><input type="checkbox" name="backup" value="yes" required>{{if .EN}}I tested restore, reviewed the results and authorize this merge.{{else}}بازیابی پشتیبان را آزموده‌ام و ادغام این نسخه را تأیید می‌کنم.{{end}}</label>
+<button name="mode" value="merge-apply">{{if .EN}}Apply reviewed merge{{else}}اجرای ادغام تأییدشده{{end}}</button>
+{{else}}<label>{{if .EN}}Source name{{else}}شناسهٔ مبدأ{{end}}<input dir="ltr" name="namespace" required maxlength="48" pattern="[A-Za-z0-9_\-]+"></label>
+<button name="mode" value="merge-snapshot">{{if .EN}}Create encrypted snapshot of this site{{else}}ساخت آرشیو رمزگذاری‌شده از این سایت{{end}}</button>
+<button name="mode" value="merge-preview">{{if .EN}}Check conflicts and roll back{{else}}بررسی تعارض‌ها بدون ثبت{{end}}</button>{{end}}</form></details>
+<details {{if .Review}}open{{end}}><summary>{{if .EN}}Community migration{{else}}مهاجرت به بروکا{{end}}</summary>
 <p>{{if .EN}}Start with a backup and an offline database. New sections are staff-only. Review imported profiles, media and access rules before launch. The original database is never deleted.{{else}}با نسخهٔ پشتیبان و پایگاه آفلاین شروع کنید. بخش‌های تازه ابتدا فقط برای مدیران نمایش داده می‌شوند. پیش از انتشار، پروفایل‌ها، رسانه‌ها و دسترسی‌ها را بررسی کنید. پایگاه مبدأ حذف نمی‌شود.{{end}}</p>
 {{if .Review}}<form method="post"><code dir="ltr">{{.Name}} · SHA-256 {{.Review}}</code><input type="hidden" name="service" value="broka"><input type="hidden" name="namespace" value="{{.Name}}"><input type="hidden" name="legacy_origin" value="{{.Origin}}"><input name="digest" type="hidden" value="{{.Review}}">
 <label><input required name="backup" type="checkbox" value="yes">{{if .EN}}I verified my backups and approve this import{{else}}بازیابی نسخه‌های پشتیبان را بررسی کرده‌ام و انتقال را تأیید می‌کنم{{end}}</label>

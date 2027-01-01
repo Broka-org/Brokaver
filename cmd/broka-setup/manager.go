@@ -158,7 +158,7 @@ func manage(parent context.Context, v url.Values, d map[string]any) (string, err
 	switch op {
 	case "start", "restart":
 		return manager.control(id, op, s)
-	case "preview", "commit", "discard":
+	case "preview", "commit", "discard", "merge-preview", "merge-apply", "merge-snapshot":
 		if id != "broka" {
 			return "", denied
 		}
@@ -231,6 +231,22 @@ func migrate(ctx context.Context, s state, v url.Values, d map[string]any) (stri
 		if e != nil || atomic(path, data, 0700) != nil {
 			return "", denied
 		}
+	}
+	if op == "merge-snapshot" {
+		if s.Version < 20 {
+			return "", denied
+		}
+		base := filepath.Join(*target, "merge-"+src)
+		cmd := exec.CommandContext(ctx, path, "-source", src, "-snapshot", "-archive", base, "-archive-key", base+".key")
+		cmd.Env = []string{"BROKA_SOURCE_URL=" + s.Env["DATABASE_URL"], "BROKA_LEGACY_ORIGIN=" + s.Origin, "BROKA_SOURCE_OBJECTS=" + os.Getenv("BROKA_SOURCE_OBJECTS")}
+		out, err := cmd.Output()
+		if err != nil {
+			return "", errors.New("snapshot failed, use a new name and verify the schema and source object mirror")
+		}
+		return string(out), nil
+	}
+	if op == "merge-preview" || op == "merge-apply" {
+		return mergeArchive(ctx, path, item.SHA256, s, src, v, d)
 	}
 	origin := strings.TrimRight(strings.TrimSpace(v.Get("legacy_origin")), "/")
 	if origin != "" {
@@ -323,6 +339,61 @@ func migrate(ctx context.Context, s state, v url.Values, d map[string]any) (stri
 		d["Name"] = src
 	} else {
 		os.Remove(ticket)
+	}
+	return string(out), nil
+}
+
+// The GUI only accepts a namespace inside the private installer root. Source
+// DB passwords, key paths and arbitrary command arguments never come from HTTP.
+func mergeArchive(ctx context.Context, path, converter string, s state, src string, v url.Values, d map[string]any) (string, error) {
+	base := filepath.Join(*target, "merge-"+src)
+	info, e := os.Lstat(base)
+	if e != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 || s.Version < 20 {
+		return "", errors.New("use a private Broka snapshot directory on version 20 or later")
+	}
+	args := []string{"-source", src, "-archive", base, "-archive-key", base + ".key"}
+	ticket := base + ".review"
+	apply := v.Get("mode") == "merge-apply"
+	if apply {
+		proof, e := os.ReadFile(ticket)
+		if e != nil || v.Get("backup") != "yes" || string(proof) != converter+" "+v.Get("digest") {
+			return "", denied
+		}
+		args = append(args, "-apply", "-review", v.Get("digest"))
+	} else {
+		_ = os.Remove(ticket)
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.Env = []string{"DATABASE_URL=" + s.Env["DATABASE_URL"], "BROKA_MFA_KEY=" + s.Env["BROKA_MFA_KEY"]}
+	if st, err := os.Lstat(base + ".mfa"); err == nil {
+		if !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || st.Size() > 128 {
+			return "", denied
+		}
+		key, err := os.ReadFile(base + ".mfa")
+		if err != nil {
+			return "", denied
+		}
+		cmd.Env = append(cmd.Env, "BROKA_SOURCE_MFA_KEY="+strings.TrimSpace(string(key)))
+	}
+	out, e := cmd.Output()
+	if e != nil {
+		return "", errors.New("merge failed, check schema, archive, MFA key and current backup")
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) < 3 || !strings.HasPrefix(fields[1], "digest=") {
+		return "", denied
+	}
+	digest := strings.TrimPrefix(fields[1], "digest=")
+	if len(digest) != 64 {
+		return "", denied
+	}
+	if !apply && !strings.Contains(string(out), "already=true") {
+		if e = atomic(ticket, []byte(converter+" "+digest), 0600); e != nil {
+			return "", denied
+		}
+		d["MergeDigest"], d["MergeSource"] = digest, src
+	} else {
+		_ = os.Remove(ticket)
 	}
 	return string(out), nil
 }

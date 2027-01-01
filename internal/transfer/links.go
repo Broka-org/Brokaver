@@ -18,7 +18,10 @@ var postFragment = regexp.MustCompile(`(?i)^(?:post-|p)([0-9]+)$`)
 var digits = regexp.MustCompile(`^[0-9]+$`)
 
 func refs(source, text string) string {
-	origin := strings.TrimRight(os.Getenv("BROKA_LEGACY_ORIGIN"), "/")
+	return refsAt(source, text, os.Getenv("BROKA_LEGACY_ORIGIN"))
+}
+func refsAt(source, text, origin string) string {
+	origin = strings.TrimRight(origin, "/")
 	link := func(kind, id string) string { return fmt.Sprintf("/ref/%s/%s/%s", source, kind, id) }
 	return bbref.ReplaceAllStringFunc(text, func(raw string) string {
 		lo := strings.ToLower(raw)

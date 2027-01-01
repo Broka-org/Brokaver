@@ -87,7 +87,7 @@ func env(s state) []string {
 	out := []string{}
 	for _, v := range os.Environ() {
 		k, _, _ := strings.Cut(v, "=")
-		if _, ok := s.Env[k]; !ok && k != "BROKA_PASSWORD" && k != "BROKA_EMAIL" && k != "BROKA_NAME" && k != "BROKA_PRESET" && k != "BROKA_BOOTSTRAP" && k != "BROKA_AI_TOKEN" && k != "BROKA_AI_SETUP" && k != "BROKA_AI_INSTALL" && k != "BROKA_MESSAGES_INSTALL" {
+		if _, ok := s.Env[k]; !ok && k != "BROKA_SOURCE_MFA_KEY" && k != "BROKA_SOURCE_URL" && k != "BROKA_SOURCE_OBJECTS" && k != "BROKA_PASSWORD" && k != "BROKA_EMAIL" && k != "BROKA_NAME" && k != "BROKA_PRESET" && k != "BROKA_BOOTSTRAP" && k != "BROKA_AI_TOKEN" && k != "BROKA_AI_SETUP" && k != "BROKA_AI_INSTALL" && k != "BROKA_MESSAGES_INSTALL" {
 			out = append(out, v)
 		}
 	}
